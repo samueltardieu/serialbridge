@@ -19,8 +19,8 @@
 #include <sys/types.h>
 #include <fcntl.h>
 #include <poll.h>
-#include <stropts.h>
-#include <linux/termios.h>
+#include <sys/ioctl.h>
+#include <asm/termbits.h>
 
 #include "check.h"
 #include "speed.h"
