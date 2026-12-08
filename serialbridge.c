@@ -24,9 +24,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stropts.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
-#include <linux/termios.h>
+#include <asm/termbits.h>
 #include <netinet/in.h>
 
 #include "check.h"

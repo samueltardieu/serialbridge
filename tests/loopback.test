@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Exercise binary transfers in both directions and then reconnect."""
+
+import os
+import pty
+import select
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+
+def receive_exactly(fd, size):
+    deadline = time.monotonic() + 5
+    data = bytearray()
+    while len(data) < size:
+        remaining = max(0, deadline - time.monotonic())
+        if not select.select([fd], [], [], remaining)[0]:
+            raise TimeoutError("timed out receiving relayed bytes")
+        chunk = os.read(fd, size - len(data))
+        if not chunk:
+            raise EOFError("bridge closed before relaying all bytes")
+        data.extend(chunk)
+    return bytes(data)
+
+
+def connect(port, bridge):
+    deadline = time.monotonic() + 5
+    while True:
+        if bridge.poll() is not None:
+            raise RuntimeError(f"serialbridge exited: {bridge.returncode}")
+        try:
+            return socket.create_connection(("127.0.0.1", port), timeout=1)
+        except ConnectionRefusedError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.02)
+
+
+def main():
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    master, slave = pty.openpty()
+    try:
+        binary = Path.cwd() / "serialbridge"
+        with subprocess.Popen([binary, os.ttyname(slave), "115200", str(port)]) as bridge:
+            try:
+                for payload in (b"\x00\r\n\xff" * 300, b"second connection"):
+                    with connect(port, bridge) as client:
+                        client.sendall(payload)
+                        assert receive_exactly(master, len(payload)) == payload
+
+                        response = payload[::-1]
+                        assert os.write(master, response) == len(response)
+                        assert receive_exactly(client.fileno(), len(response)) == response
+            finally:
+                bridge.terminate()
+                try:
+                    bridge.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    bridge.kill()
+    finally:
+        os.close(slave)
+        os.close(master)
+
+
+if __name__ == "__main__":
+    main()

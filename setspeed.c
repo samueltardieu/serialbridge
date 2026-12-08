@@ -19,8 +19,6 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stropts.h>
-#include <linux/termios.h>
 
 #include "speed.h"
 
